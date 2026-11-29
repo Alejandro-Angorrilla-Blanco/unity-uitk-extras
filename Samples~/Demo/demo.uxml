@@ -1,0 +1,7 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="project://database/Packages/com.alejandre12341.uitk-extras/Styles/base.uss"/>
+    <ui:VisualElement class="card col center grow">
+        <ui:Label text="Hola" />
+        <ui:Button text="Jugar" class="btn" />
+    </ui:VisualElement>
+</ui:UXML>

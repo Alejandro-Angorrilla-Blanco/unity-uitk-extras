@@ -1,0 +1,18 @@
+# IDEs
+.vs/
+.idea/
+.vscode/
+*.csproj
+*.sln
+*.user
+
+# SO
+.DS_Store
+Thumbs.db
+
+# Si abres el repo como proyecto Unity (no recomendado)
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Ll]ogs/
+UserSettings/

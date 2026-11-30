@@ -63,7 +63,7 @@ namespace UITKExtras
     // <ux:Animation targets="#panel" play="auto" duration="300ms" ...> keyframes </ux:Animation>
     //
     // targets   selector USS-like: "#id", ".clase", "Tipo", "*", ".a .b", ".a > .b", ".a:first-child", listas con comas. Vacío = el padre.
-    // play      "auto" (al aparecer en pantalla, por defecto) o "manual" (llama a Play()).
+    // play      "auto" (al aparecer en pantalla, por defecto) o "manual" (Play() o <ux:On>). Las animaciones que dispara un evento van en "manual".
     // use       nombre de otra <Animation name="..."> de la que tomar keyframes y tiempos. Lo que pongas aquí arriba manda.
     //           (la definición se escribe con play="manual" y sin targets, para que no anime nada por sí misma)
     // duration  300ms | 0.3s            delay    0ms            stagger  retraso extra entre targets consecutivos (0ms)
@@ -97,6 +97,7 @@ namespace UITKExtras
             public float T0;                          // instante (reloj de la animación) en que este target empieza
             public Dictionary<string, float[]> Base;  // valores del elemento al unirse
             public bool Done;
+            public bool Explicit;                     // añadido con PlayOn: no depende del selector
         }
 
         const float Poll = 0.1f;
@@ -108,7 +109,9 @@ namespace UITKExtras
         IVisualElementScheduledItem tick;
         float last, elapsed, nextPoll, duration, delay, stagger, iterations;
         string direction, fill, easing;
-        bool paused, wasActive;
+        bool paused, wasActive, selectorMode, built;
+        int gen; // sube con cada arranque: permite detectar que un handler de Finished reinició la animación
+        static readonly OwnerMap<VisualElement, Animation> Owners = new OwnerMap<VisualElement, Animation>();
 
         public event Action Started;   // al arrancar (Play)
         public event Action Finished;  // cuando todos los targets activos terminan; nunca con iterations="infinite"; no se lanza con Stop()
@@ -131,6 +134,8 @@ namespace UITKExtras
             if (panel == null) { Log("sin panel, no se puede reproducir."); return; }
             Stop();
             Build();
+            selectorMode = true;
+            gen++;
             elapsed = 0;
             last = Time.realtimeSinceStartup;
             nextPoll = Poll;
@@ -163,13 +168,94 @@ namespace UITKExtras
         public void Stop()
         {
             Halt();
-            foreach (var st in states.Values) foreach (var p in props) Clear(st.El, p);
+            foreach (var st in states.Values) foreach (var p in props) Unput(st.El, p);
             if (states.Count > 0) Log("Stop");
             states.Clear();
             wasActive = false;
+            selectorMode = false;
         }
 
         void Halt() { if (tick != null) { tick.Pause(); tick = null; } paused = false; }
+
+        // Reproduce la animación solo sobre este elemento, sin tocar a los demás (lo usa <ux:On>).
+        // Si otra animación está tocando la misma propiedad de ese elemento, manda esta (la última que arranca).
+        public void PlayOn(VisualElement el)
+        {
+#if UNITY_EDITOR
+            if (!Application.isPlaying) return;
+#endif
+            if (el == null || el.panel == null || panel == null) return;
+            if (!built) Build();
+            gen++;
+            if (tick == null) { elapsed = 0; last = Time.realtimeSinceStartup; nextPoll = Poll; paused = false; }
+            TState old;
+            states.TryGetValue(el, out old);
+            var b = old != null ? old.Base : ReadBase(el);
+            foreach (var p in props) Owners.Claim(el, p, this);
+            states[el] = new TState { El = el, T0 = elapsed, Base = b, Explicit = true };
+            Log("PlayOn: " + Describe(el));
+            if (!wasActive)
+            {
+                wasActive = true;
+                var started = Started;
+                if (started != null) started();
+            }
+            if (tick == null) tick = schedule.Execute(Step).Every(16);
+            Step();
+        }
+
+        // Para la animación en este elemento y le devuelve su estilo normal.
+        public void StopOn(VisualElement el)
+        {
+            TState st;
+            if (el == null || !states.TryGetValue(el, out st)) return;
+            states.Remove(el);
+            foreach (var p in props) Unput(el, p);
+            Log("StopOn: " + Describe(el));
+        }
+
+        internal static Animation FindByName(VisualElement from, string n)
+        {
+            if (from.panel == null) return null;
+            Animation found = null;
+            from.panel.visualTree.Query<Animation>().ForEach(a => { if (found == null && a.name == n) found = a; });
+            return found;
+        }
+
+        // Escribe / limpia una propiedad solo si esta animación es la dueña.
+        void Put(VisualElement el, string prop, float[] v) { if (Owners.Owns(el, prop, this)) Apply(el, prop, v); }
+
+        void Unput(VisualElement el, string prop)
+        {
+            if (!Owners.Owns(el, prop, this)) return;
+            Clear(el, prop);
+            Owners.Release(el, prop, this);
+        }
+
+        Dictionary<string, float[]> ReadBase(VisualElement el)
+        {
+            var b = new Dictionary<string, float[]>();
+            foreach (var p in props)
+            {
+                var v = Read(el, p);
+                if (HasNaN(v)) v = FirstValue(p); // p. ej. width/height aún sin layout: sin valor base, parte del primer keyframe
+                b[p] = v;
+            }
+            return b;
+        }
+
+        void DropDetached()
+        {
+            List<VisualElement> dead = null;
+            foreach (var kv in states)
+                if (kv.Value.Explicit && kv.Key.panel == null) { if (dead == null) dead = new List<VisualElement>(); dead.Add(kv.Key); }
+            if (dead == null) return;
+            foreach (var el in dead)
+            {
+                states.Remove(el);
+                foreach (var p in props) Owners.Release(el, p, this);
+            }
+        }
 
         // ---------- preparación ----------
         // Cadena de herencia: esta animación, la que nombra en "use", la que esa nombre...
@@ -222,6 +308,7 @@ namespace UITKExtras
             direction = Eff(chain, a => a.Direction, "normal");
             fill = Eff(chain, a => a.FillMode, "none");
             easing = Eff(chain, a => a.Easing, "ease");
+            built = true;
 
             Animation src = null;
             foreach (var a in chain) if (a.HasKeyframes()) { src = a; break; }
@@ -275,12 +362,15 @@ namespace UITKExtras
 
             List<VisualElement> gone = null;
             foreach (var kv in states)
-                if (!found.Contains(kv.Key)) { if (gone == null) gone = new List<VisualElement>(); gone.Add(kv.Key); }
+                if (!kv.Value.Explicit && !found.Contains(kv.Key)) { if (gone == null) gone = new List<VisualElement>(); gone.Add(kv.Key); }
             if (gone != null)
                 foreach (var el in gone)
                 {
                     states.Remove(el);
-                    if (el.panel != null) foreach (var p in props) Clear(el, p);
+                    foreach (var p in props)
+                    {
+                        if (el.panel != null) Unput(el, p); else Owners.Release(el, p, this);
+                    }
                     Log("target eliminado: " + Describe(el));
                 }
 
@@ -288,13 +378,8 @@ namespace UITKExtras
             foreach (var el in list)
             {
                 if (states.ContainsKey(el)) continue;
-                var b = new Dictionary<string, float[]>();
-                foreach (var p in props)
-                {
-                    var v = Read(el, p);
-                    if (HasNaN(v)) v = FirstValue(p); // p. ej. width/height aún sin layout: sin valor base, parte del primer keyframe
-                    b[p] = v;
-                }
+                var b = ReadBase(el);
+                foreach (var p in props) Owners.Claim(el, p, this);
                 states[el] = new TState { El = el, T0 = elapsed + k * stagger, Base = b };
                 k++;
                 wasActive = true;
@@ -344,7 +429,12 @@ namespace UITKExtras
             float now = Time.realtimeSinceStartup;
             if (!paused) elapsed += now - last;
             last = now;
-            if (elapsed >= nextPoll) { nextPoll = elapsed + Poll; Sync(); }
+            if (elapsed >= nextPoll)
+            {
+                nextPoll = elapsed + Poll;
+                if (selectorMode) Sync();
+                DropDetached();
+            }
 
             int active = 0;
             foreach (var st in states.Values)
@@ -354,10 +444,10 @@ namespace UITKExtras
                 float p = AnimCore.Progress(elapsed - st.T0, delay, duration, iterations, direction, fill, out fin);
                 if (p >= 0)
                     foreach (var prop in props)
-                        Apply(st.El, prop, AnimCore.Sample(frames, prop, p, easing, st.Base[prop]));
+                        Put(st.El, prop, AnimCore.Sample(frames, prop, p, easing, st.Base[prop]));
                 if (!fin) { active++; continue; }
                 st.Done = true;
-                if (p < 0) foreach (var prop in props) Clear(st.El, prop); // sin forwards: vuelve al estilo normal
+                if (p < 0) foreach (var prop in props) Unput(st.El, prop); // sin forwards: vuelve al estilo normal
             }
 
             if (active > 0) { wasActive = true; return; }
@@ -365,8 +455,10 @@ namespace UITKExtras
             {
                 wasActive = false;
                 Log("Finished");
+                int g = gen;
                 var done = Finished;
                 if (done != null) done();
+                if (g != gen) return; // un handler reinició la animación: no la pares
             }
             if (!Watch) Halt();
         }
@@ -376,7 +468,7 @@ namespace UITKExtras
             if (DebugLog) Debug.Log("[UITKExtras] Animation" + (string.IsNullOrEmpty(name) ? "" : " \"" + name + "\"") + ": " + m);
         }
 
-        static string Describe(VisualElement e)
+        internal static string Describe(VisualElement e)
         {
             string s = e.GetType().Name;
             if (!string.IsNullOrEmpty(e.name)) s += "#" + e.name;

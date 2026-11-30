@@ -1,17 +1,31 @@
 {
   "name": "com.alejandro-angorrilla.uitk-extras",
   "displayName": "UI Toolkit Extras",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "unity": "6000.0",
-  "description": "Etiquetas UXML para juegos en UI Toolkit. v0.1.0: <Animation>, <Keyframe> y <Property> (animaciones con keyframes, sin código).",
-  "keywords": [ "ui toolkit", "uxml", "animation", "keyframes", "game ui" ],
-  "author": { "name": "Alejandro-Angorrilla-Blanco" },
+  "description": "Etiquetas UXML para juegos en UI Toolkit. <Animation>/<Keyframe>/<Property> (v0.1) y <On> para conectar eventos con animaciones y código (v0.2).",
+  "keywords": [
+    "ui toolkit",
+    "uxml",
+    "animation",
+    "keyframes",
+    "events",
+    "game ui"
+  ],
+  "author": {
+    "name": "Alejandro-Angorrilla-Blanco"
+  },
   "license": "MIT",
   "samples": [
     {
       "displayName": "Animation demo",
       "description": "Entrada de panel, animación con nombre reutilizada con stagger y animación infinita.",
       "path": "Samples~/Animation"
+    },
+    {
+      "displayName": "Events demo",
+      "description": "Hover, clic y animaciones encadenadas con <ux:On>.",
+      "path": "Samples~/Events"
     }
   ]
 }

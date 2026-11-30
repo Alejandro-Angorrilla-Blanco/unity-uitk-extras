@@ -1,0 +1,43 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:ux="UITKExtras">
+    <ui:VisualElement name="root" style="flex-grow: 1; align-items: center; justify-content: center; background-color: rgb(20, 20, 28);">
+
+        <ui:VisualElement name="panel" style="width: 320px; padding: 20px; background-color: rgb(30, 30, 38); border-radius: 12px;">
+            <ui:Button name="play" class="btn" text="Jugar" style="margin-bottom: 8px;" />
+            <ui:Button class="btn" text="Opciones" />
+        </ui:VisualElement>
+
+        <!-- Animaciones que disparan los eventos: play="manual" -->
+        <ux:Animation name="grow" play="manual" duration="150ms" easing="ease-out" fillMode="forwards">
+            <ux:Keyframe time="1"><ux:Property name="scale" value="1.06" /></ux:Keyframe>
+        </ux:Animation>
+
+        <ux:Animation name="shrink" play="manual" duration="150ms" easing="ease-out">
+            <ux:Keyframe time="1"><ux:Property name="scale" value="1" /></ux:Keyframe>
+        </ux:Animation>
+
+        <ux:Animation name="press" play="manual" duration="120ms" iterations="2" direction="alternate" fillMode="forwards">
+            <ux:Keyframe time="0"><ux:Property name="scale" value="1.06" /></ux:Keyframe>
+            <ux:Keyframe time="1"><ux:Property name="scale" value="0.92" /></ux:Keyframe>
+        </ux:Animation>
+
+        <!-- Esta usa sus propios targets (#panel) -->
+        <ux:Animation name="panelOut" play="manual" targets="#panel" duration="300ms" easing="ease-in" fillMode="forwards">
+            <ux:Keyframe time="0">
+                <ux:Property name="opacity" value="1" />
+                <ux:Property name="translate" value="0 0" />
+            </ux:Keyframe>
+            <ux:Keyframe time="1">
+                <ux:Property name="opacity" value="0" />
+                <ux:Property name="translate" value="0 -30" />
+            </ux:Keyframe>
+        </ux:Animation>
+
+        <!-- Eventos: ratón encima / fuera sobre cualquier .btn -->
+        <ux:On event="pointerenter" targets=".btn" do="play:grow" />
+        <ux:On event="pointerleave" targets=".btn" do="play:shrink" />
+
+        <!-- Clic en Jugar: rebote + aviso al código; al terminar el rebote, el panel sale -->
+        <ux:On event="click" targets="#play" do="play:press; emit:start-game" />
+        <ux:On event="finished" targets="#press" do="play:panelOut" />
+    </ui:VisualElement>
+</ui:UXML>

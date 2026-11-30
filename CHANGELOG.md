@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0
+
+Eventos: conectar la interfaz, las animaciones y el código del juego sin escribir código.
+
+- Etiqueta `<ux:On event="..." targets="..." do="...">`.
+- Eventos: `click`, `pointerenter` (`hover`), `pointerleave`, `pointerdown`, `pointerup`, `focus`, `blur`, `submit`, `cancel` (mando), `attach`, y `started` / `finished` de una `<ux:Animation>` para encadenarlas.
+- Acciones: `play`, `stop`, `pause`, `resume`, `addClass`, `removeClass`, `toggleClass` y `emit` (avisa al código con `UXEvents.Emitted`).
+- `to` para elegir sobre qué elementos actúan las acciones; por defecto, el elemento que lanzó el evento.
+- Los `targets` de `<ux:On>` son dinámicos: lo que aparece después se engancha solo.
+- `Animation.PlayOn(elemento)` y `StopOn(elemento)` para animar un solo elemento con la misma animación.
+- Si dos animaciones tocan la misma propiedad del mismo elemento, manda la última que arrancó (hover con `grow`/`shrink` sin parpadeos).
+- Corrección: un handler de `Finished` que reinicia la animación ya no la deja parada.
+
 ## 0.1.0
 
 Sistema de animaciones en UXML.

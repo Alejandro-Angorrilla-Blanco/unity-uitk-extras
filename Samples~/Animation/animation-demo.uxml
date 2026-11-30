@@ -1,0 +1,50 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:ux="UITKExtras">
+    <ui:VisualElement name="root" style="flex-grow: 1; align-items: center; justify-content: center; background-color: rgb(20, 20, 28);">
+
+        <ui:VisualElement name="panel" style="width: 320px; padding: 20px; background-color: rgb(30, 30, 38); border-radius: 12px; border-width: 2px; border-color: rgb(80, 80, 120);">
+            <ui:Label name="title" text="Animation demo" style="font-size: 22px; color: rgb(255, 255, 255); margin-bottom: 12px;" />
+            <ui:Label class="card" text="Uno"  style="padding: 10px; margin-bottom: 6px; background-color: rgb(50, 50, 64); color: rgb(255, 255, 255); border-radius: 6px;" />
+            <ui:Label class="card" text="Dos"  style="padding: 10px; margin-bottom: 6px; background-color: rgb(50, 50, 64); color: rgb(255, 255, 255); border-radius: 6px;" />
+            <ui:Label class="card" text="Tres" style="padding: 10px; background-color: rgb(50, 50, 64); color: rgb(255, 255, 255); border-radius: 6px;" />
+        </ui:VisualElement>
+
+        <!-- 1) El panel aparece con fade + escala (play="auto" por defecto) -->
+        <ux:Animation targets="#panel" duration="300ms" fillMode="forwards" easing="ease">
+            <ux:Keyframe time="0">
+                <ux:Property name="opacity" value="0" />
+                <ux:Property name="scale" value="0.8" />
+            </ux:Keyframe>
+            <ux:Keyframe time="1">
+                <ux:Property name="opacity" value="1" />
+                <ux:Property name="scale" value="1" />
+            </ux:Keyframe>
+        </ux:Animation>
+
+        <!-- 2) Definición con nombre (play="manual": no anima nada por sí misma) -->
+        <ux:Animation name="fadeUp" play="manual" duration="400ms" easing="ease-out" fillMode="both">
+            <ux:Keyframe time="0">
+                <ux:Property name="opacity" value="0" />
+                <ux:Property name="translate" value="0 20" />
+            </ux:Keyframe>
+            <ux:Keyframe time="1">
+                <ux:Property name="opacity" value="1" />
+                <ux:Property name="translate" value="0 0" />
+            </ux:Keyframe>
+        </ux:Animation>
+
+        <!-- 3) Se reutiliza en las tarjetas, una detrás de otra (stagger) -->
+        <ux:Animation use="fadeUp" targets=".card" delay="300ms" stagger="120ms" />
+
+        <!-- 4) El borde del panel respira para siempre -->
+        <ux:Animation targets="#panel" duration="1200ms" iterations="infinite" direction="alternate" easing="ease-in-out">
+            <ux:Keyframe time="0">
+                <ux:Property name="borderColor" value="#505078" />
+                <ux:Property name="borderRadius" value="12" />
+            </ux:Keyframe>
+            <ux:Keyframe time="1">
+                <ux:Property name="borderColor" value="#4F8CFF" />
+                <ux:Property name="borderRadius" value="24" />
+            </ux:Keyframe>
+        </ux:Animation>
+    </ui:VisualElement>
+</ui:UXML>
